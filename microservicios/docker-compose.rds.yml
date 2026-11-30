@@ -1,0 +1,91 @@
+# =============================================================================
+# Override para ejecutar los microservicios contra Amazon RDS for PostgreSQL.
+#
+#   cp .env.rds.example .env.rds        # completar valores (no se sube a git)
+#   ../infra/rds/scripts/descargar-ca-rds.sh   # descarga certs/global-bundle.pem
+#   docker compose --env-file .env.rds -f docker-compose.yml -f docker-compose.rds.yml up -d --build
+#
+# - Las bases de datos locales (*-db) quedan en el perfil "local-db" y no se inician.
+# - Cada servicio usa su propia base y su propio usuario en la instancia RDS.
+# - TLS obligatorio con verificación del certificado mediante el bundle de CA de AWS.
+# - El host donde corre Docker debe tener acceso de red a RDS (misma VPC y
+#   Security Group autorizado); RDS no es accesible desde Internet.
+# Sin .env.rds, `docker compose up` normal sigue usando las bases locales.
+# =============================================================================
+x-rds-env: &rds-env
+  DB_HOST: ${RDS_HOST:?Define RDS_HOST en .env.rds}
+  DB_PORT: ${RDS_PORT:-5432}
+  DB_SSL: "true"
+  DB_SSL_REJECT_UNAUTHORIZED: "true"
+  DB_SSL_CA_PATH: /certs/global-bundle.pem
+  DB_POOL_MIN: ${DB_POOL_MIN:-0}
+  DB_POOL_MAX: ${DB_POOL_MAX:-5}
+  DB_CONNECTION_TIMEOUT_MS: ${DB_CONNECTION_TIMEOUT_MS:-5000}
+
+x-rds-ca: &rds-ca
+  - ./certs/global-bundle.pem:/certs/global-bundle.pem:ro
+
+services:
+  compradores-app:
+    environment:
+      <<: *rds-env
+      DB_PASSWORD: ${COMPRADORES_DB_PASSWORD:?Define COMPRADORES_DB_PASSWORD en .env.rds}
+    volumes: *rds-ca
+    depends_on: !reset {}
+
+  compradores-db:
+    profiles: ["local-db"]
+
+  productos-app:
+    environment:
+      <<: *rds-env
+      DB_PASSWORD: ${PRODUCTOS_DB_PASSWORD:?Define PRODUCTOS_DB_PASSWORD en .env.rds}
+    volumes: *rds-ca
+    depends_on: !reset {}
+
+  productos-db:
+    profiles: ["local-db"]
+
+  usuarios-app:
+    environment:
+      <<: *rds-env
+      DB_PASSWORD: ${USUARIOS_DB_PASSWORD:?Define USUARIOS_DB_PASSWORD en .env.rds}
+    volumes: *rds-ca
+    depends_on: !reset {}
+
+  usuarios-db:
+    profiles: ["local-db"]
+
+  productores-app:
+    environment:
+      <<: *rds-env
+      DB_PASSWORD: ${PRODUCTORES_DB_PASSWORD:?Define PRODUCTORES_DB_PASSWORD en .env.rds}
+    volumes: *rds-ca
+    depends_on: !reset {}
+
+  productores-db:
+    profiles: ["local-db"]
+
+  pedidos-app:
+    environment:
+      <<: *rds-env
+      DB_PASSWORD: ${PEDIDOS_DB_PASSWORD:?Define PEDIDOS_DB_PASSWORD en .env.rds}
+    volumes: *rds-ca
+    depends_on: !override
+      compradores-app:
+        condition: service_started
+      productos-app:
+        condition: service_started
+
+  pedidos-db:
+    profiles: ["local-db"]
+
+  notificaciones-app:
+    environment:
+      <<: *rds-env
+      DB_PASSWORD: ${NOTIFICACIONES_DB_PASSWORD:?Define NOTIFICACIONES_DB_PASSWORD en .env.rds}
+    volumes: *rds-ca
+    depends_on: !reset {}
+
+  notificaciones-db:
+    profiles: ["local-db"]

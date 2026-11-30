@@ -58,3 +58,37 @@ jobs:
         if: always()
         run: docker compose down -v
         working-directory: microservicios
+
+  validar-infraestructura-rds:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar codigo del repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Formato de Terraform
+        run: terraform fmt -check -recursive
+        working-directory: infra/terraform/rds
+
+      - name: Validar Terraform (sin credenciales AWS)
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+        working-directory: infra/terraform/rds
+
+      - name: Validar override de Docker Compose para RDS
+        run: docker compose -f docker-compose.yml -f docker-compose.rds.yml config --quiet
+        working-directory: microservicios
+        env:
+          RDS_HOST: ejemplo.rds.amazonaws.com
+          USUARIOS_DB_PASSWORD: ci-valor-ficticio
+          PRODUCTORES_DB_PASSWORD: ci-valor-ficticio
+          COMPRADORES_DB_PASSWORD: ci-valor-ficticio
+          PRODUCTOS_DB_PASSWORD: ci-valor-ficticio
+          PEDIDOS_DB_PASSWORD: ci-valor-ficticio
+          NOTIFICACIONES_DB_PASSWORD: ci-valor-ficticio
+
+      - name: Validar sintaxis de scripts
+        run: bash -n infra/rds/scripts/*.sh

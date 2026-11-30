@@ -2,3 +2,17 @@ node_modules/
 .env
 npm-debug.log*
 .DS_Store
+
+# Variables de entorno y secretos (las plantillas *.example sí se versionan)
+.env.*
+!.env*.example
+
+# Certificados descargados (bundle de CA de Amazon RDS)
+microservicios/certs/*.pem
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars

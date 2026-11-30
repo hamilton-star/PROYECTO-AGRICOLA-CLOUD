@@ -1,12 +1,15 @@
 require('dotenv').config();
-const { Pool } = require('pg');
+const { buildDbConfig, createPool } = require('./config/database');
 
-const pool = new Pool({
-    host: process.env.DB_HOST,
-    port: process.env.DB_PORT || 5432,
-    database: process.env.DB_NAME,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD
+// Configuración solo por variables de entorno (local: Docker Compose; nube: Amazon RDS).
+// Los valores por defecto no son secretos; DB_PASSWORD es obligatoria.
+const config = buildDbConfig(process.env, {
+  database: 'productores_db',
+  user: 'productores_user',
+  applicationName: 'ms-productores'
 });
+
+// Un único pool por proceso: todos los módulos reutilizan esta instancia.
+const pool = createPool(config);
 
 module.exports = pool;
